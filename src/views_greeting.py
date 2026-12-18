@@ -11,14 +11,14 @@ def greeting_home(data: str) -> Any: # date = YYYY-MM-DD HH:MM:SS
     d = dt.date()
     time_hour = dt.hour
 
-    if 6 < time_hour <= 12:
-        greeting.append("Доброе Утро")
-    if 12 <= time_hour <= 18:
-        greeting.append("Добрый день")
-    if 18 <= time_hour <= 24:
-        greeting.append("Доброго вечера")
-    if 0 <= time_hour <= 6:
-        greeting.append("Доброй ночи")
+    if 6 <= time_hour < 12:
+        greeting = "Доброе утро"
+    elif 12 <= time_hour < 18:
+        greeting = "Добрый день"
+    elif 18 <= time_hour < 24:
+        greeting = "Добрый вечер"
+    else:
+        greeting = "Доброй ночи"
 
     json_data = json.dumps(greeting, ensure_ascii=False)
 

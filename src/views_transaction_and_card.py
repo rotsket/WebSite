@@ -47,22 +47,22 @@ def get_mask_account(path: Union[int, str, list[dict]]) -> list[str]:
     return found_card_number
 
 
-def total_count_cashback(path: Any = "../data/operations.csv") -> Iterator[str]:
-    """ Выводит общую сумму расходов и кешбек"""
+def total_count_cashback(
+    path: Any = "../data/operations.csv",
+) -> Iterator[dict[str, Any]]:
+    """Выводит общую сумму расходов и кешбэк (1% от расходов) по каждой карте."""
     file = transactions(path)
 
     keys_price = {"Сумма операции", "Сумма", "сумма", "Amount", "amount"}
-    keys_cashback = {"Бонусы (включая кэшбэк)", "Кешбэк", "кешбэк", "Cashback", "cashback"}
     keys_status = {"Статус", "статус", "States", "states", "status"}
     keys_card = {"Номер карты", "номер карты", "Card", "card"}
 
-    # Словарь для накопления данных: {"*1234": {"spent": 0.0, "cashback": 0.0}}
-    cards_stats: dict[str, dict[str, float]] = {}
+    # Словарь для накопления расходов по картам: {"1234": 0.0}
+    cards_spent: dict[str, float] = {}
 
     for item in file:
         status_value = ""
         found_price = 0.0
-        found_cashback = 0.0
         card_number = ""
 
         for key, value in item.items():
@@ -75,54 +75,59 @@ def total_count_cashback(path: Any = "../data/operations.csv") -> Iterator[str]:
                 status_value = val_str.lower()
             elif clean_key in keys_price:
                 found_price = float(val_str.replace(",", "."))
-            elif clean_key in keys_cashback:
-                found_cashback = float(val_str.replace(",", "."))
             elif clean_key in keys_card:
                 card_number = val_str[-4:]
 
-        # Учитываем и русскую 'ок', и английскую 'ok'
-        if (not status_value or status_value in {"ок", "ok"}) and card_number:
-            if card_number not in cards_stats:
-                cards_stats[card_number] = {"spent": 0.0, "cashback": 0.0}
-
-            cards_stats[card_number]["spent"] += found_price
-            cards_stats[card_number]["cashback"] += found_cashback
+        # Учитываем только успешные операции, где сумма отрицательная (расход)
+        if (
+            (not status_value or status_value in {"ок", "ok"})
+            and card_number
+            and found_price < 0
+        ):
+            cards_spent[card_number] = cards_spent.get(card_number, 0.0) + abs(
+                found_price
+            )
 
     # Выдаем по одному словарю для каждой уникальной карты
-    for digits, stats in cards_stats.items():
+    for digits, spent in cards_spent.items():
+        total_spent = round(spent, 2)
         yield {
             "last_digits": digits,
-            "total_spent": round(abs(stats["spent"]), 2),
-            "cashback": round(stats["cashback"] / 100, 2),
+            "total_spent": total_spent,
+            "cashback": round(total_spent / 100, 2),
         }
-    #     {
-    #     "total_count": str(total_count),
-    #     "cashback": str(cashback),
-    #     "cashback_per_ruble": str(cashback_per_ruble),
-    # }
 
 
-def leaders_transaction(path: Any = "../data/operations.csv", quantity: int = 5) -> dict[str, Any]:
-    """Выводит quantity раз транзаций по сумме платежа"""
+
+from typing import Any
+
+
+def leaders_transaction(
+    path: Any = "../data/operations.csv", quantity: int = 5
+) -> list[dict[str, Any]]:
+    """Возвращает quantity самых крупных транзакций с датой, суммой, категорией и описанием."""
     file = transactions(path)
 
-    dictionary_total_price = ["Сумма операции", "Сумма", "сумма", "Amount", "amount"]
-    found_price = []
-    for item in file:
-        for key, value in item.items():
-            if key in dictionary_total_price and str(value).lower() != "nan":
-                found_price.append(float(str(value).replace(",", ".")))
+    valid_items = [
+        item for item in file if item.get("Сумма операции") not in (None, "")
+    ]
+    sorted_items = sorted(
+        valid_items,
+        key=lambda item: float(str(item["Сумма операции"]).replace(",", ".")),
+        reverse=True,
+    )[:quantity]
+
 
     leaders = []
-    for _ in range(quantity):
-        max_num = None
-        for num in found_price:
-            if num not in leaders:
-                if max_num is None or num > max_num:
-                    max_num = num
-
-        if max_num is not None:
-            leaders.append(max_num)
+    for item in sorted_items:
+        leaders.append(
+            {
+                "Дата операции": item.get("Дата операции"),
+                "Сумма операции": item.get("Сумма операции"),
+                "Категория": item.get("Категория"),
+                "Описание": item.get("Описание"),
+            }
+        )
 
     return leaders
 
@@ -132,8 +137,8 @@ def leaders_transaction(path: Any = "../data/operations.csv", quantity: int = 5)
 #     print(result1)
 
 if __name__ == "__main__":
-    for card_info in total_count_cashback("../data/operations.csv"):
-        print(card_info)
+    card_info = transactions("../data/operations.csv")
+    print(card_info)
 
 # def get_mask_account(path: Any = "../data/operations.csv") -> list[str]:
 #     """Оставляет последние 4 цифры: **XXXX."""

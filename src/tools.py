@@ -119,25 +119,49 @@ def transaction_to_currency(processed_file: Any, currency: tuple = ("USD", "EUR"
     return result
 
 
-@get_transaction(get_path=lambda: "none")
-def stock_is_SP500(processed_file: Any, exchange: str = 'US') -> list:
-    stock = []
-    try:
-        import finnhub
-        finnhub_client = finnhub.Client(api_key=API_KEY1)
+import os
+from typing import Any
+import finnhub
+import requests
 
-        return finnhub_client.market_status(exchange=exchange)
+
+@get_transaction(get_path=lambda: "none")
+def stock_is_SP500(processed_file: Any, exchange: str = "US") -> list[dict[str, Any]]:
+    """Возвращает список словарей с текущими ценами акций из настроек пользователя."""
+    stocks_prices = []
+
+    # Достаём список тикеров из переданного словаря настроек (или задаём по умолчанию)
+    if isinstance(processed_file, dict):
+        tickers = processed_file.get("user_stocks", [])
+    elif isinstance(processed_file, list):
+        tickers = processed_file
+    else:
+        tickers = ["AAPL", "AMZN", "GOOGL", "MSFT", "TSLA"]
+
+    try:
+        api_key = os.getenv("API_KEY1", API_KEY1)
+        finnhub_client = finnhub.Client(api_key=api_key)
+
+        for symbol in tickers:
+            quote_data = finnhub_client.quote(symbol)
+            # В ответе Finnhub ключ 'c' — текущая цена акции
+            current_price = quote_data.get("c")
+            if current_price is not None:
+                stocks_prices.append({
+                    "stock": symbol,
+                    "price": round(float(current_price), 2)
+                })
+
     except requests.RequestException as e:
         print(f"Сетевая ошибка: {e}")
     except Exception as e:
-        print(f"Ошибка при запросе к API {e}")
+        print(f"Ошибка при запросе к API: {e}")
 
-
-    return stock
+    return stocks_prices
 
 
 @get_transaction(get_path=lambda: path)
-def financier_operation(processed_file: Any, ) -> Any:
+def financier_operation(processed_file: Any, ) -> Any: # Заглушка не обращайте внимание
     """Конвертирует .csv .xlsx .json и ему подобные в список словарей"""
     ext = Path(path).suffix
     result = []
