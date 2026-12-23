@@ -47,7 +47,7 @@ def length_check_card_number(correct_card_number: str) -> None:
 
 
 
-if __name__ == "__main__":
-    result = greeting_home("2020-01-10 10:23:22")
-    print(result)
-    print(type(result))
+# if __name__ == "__main__":
+#     result = greeting_home("2020-01-10 15:50:22")
+#     print(result)
+#     print(type(result))
